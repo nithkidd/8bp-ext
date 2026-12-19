@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="app.pocketguide.TableFixtureActivity" android:exported="true"
+            android:screenOrientation="landscape" android:theme="@android:style/Theme.Material.NoActionBar" />
+    </application>
+</manifest>

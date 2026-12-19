@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' version '8.11.1' apply false }
+
+
+tasks.register('compileCoreTest', JavaCompile) {
+    source = files('app/src/main/java/app/pocketguide/Geometry.java',
+            'app/src/main/java/app/pocketguide/Vision.java',
+            'app/src/main/java/app/pocketguide/SpinReader.java', 'tests/CoreTest.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('core-test-classes')
+    sourceCompatibility = "17"
+    targetCompatibility = "17"
+    options.release = 17
+}
+tasks.register('coreTest', JavaExec) {
+    dependsOn 'compileCoreTest'
+    classpath = files(tasks.named('compileCoreTest').flatMap { it.destinationDirectory })
+    mainClass = 'CoreTest'
+}
+
+allprojects { tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' } }
