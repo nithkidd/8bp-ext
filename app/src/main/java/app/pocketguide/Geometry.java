@@ -18,7 +18,9 @@ public final class Geometry {
         public double height() { return bottom-top; }
         public boolean contains(V p) { return p.x>=left && p.x<=right && p.y>=top && p.y<=bottom; }
     }
-    public record Ball(V center, double radius, String label, int color, double confidence) {}
+    public record Ball(V center, double radius, String label, int color, double confidence,BallIdentity identity) {
+        public Ball(V center,double radius,String label,int color,double confidence){this(center,radius,label,color,confidence,BallIdentity.unknown(label));}
+    }
     public record Segment(V from, V to, int kind) {} // 0 cue, 1 object, 2 tangent
     public record Prediction(List<Segment> segments, V contact, boolean pocketed) {}
     /** Normalized tip offset. Positive y is follow (top spin), positive x is right spin. */

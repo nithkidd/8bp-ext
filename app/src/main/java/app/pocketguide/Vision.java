@@ -51,16 +51,18 @@ public final class Vision {
             float dh=Math.abs(hues[i]-baseH);dh=Math.min(dh,360-dh);
             mask[i]=sats[i]<.24 || dh>25 || values[i]<baseV*.62;
         }
+        mask=open(mask,w,h);
         double expected=table.width()/70; // Reference table's ball diameter is about 1/35 of width.
         List<Ball> balls=new ArrayList<>();
         for(Component c:components(mask,w,h)) {
             double diameter=(c.width()+c.height())/2.0;
             double ratio=c.width()/(double)c.height();
             double fill=c.count/(double)(c.width()*c.height());
-            if(diameter<expected*1.1 || diameter>expected*3.3 || ratio<.60 || ratio>1.65 || fill<.43) continue;
+            if(diameter<expected*1.5 || diameter>expected*3.3 || ratio<.60 || ratio>1.65 || fill<.43) continue;
             double cx=(c.left+c.right)/2.0,cy=(c.top+c.bottom)/2.0;
-            int[] bins=new int[36];int white=0,dark=0,colored=0;
+            int[] bins=new int[36];int white=0,dark=0,colored=0,core=0;
             for(int i:c.indices) {
+                if(Math.hypot(i%w-cx,i/w-cy)>diameter*.3)continue;core++;
                 if(sats[i]<.25 && values[i]>.72) white++;
                 if(values[i]<.23) dark++;
                 if(sats[i]>.42 && values[i]>.3) {bins[Math.min(35,(int)hues[i]/10)]++;colored++;}
@@ -69,29 +71,45 @@ public final class Vision {
             double mouth=expected*3;
             boolean pocketColumn=Math.min(Math.abs(cx-table.left()),Math.abs(cx-table.right()))<mouth || Math.abs(cx-(table.left()+table.right())/2)<mouth;
             boolean pocketRow=Math.min(Math.abs(cy-table.top()),Math.abs(cy-table.bottom()))<mouth;
-            if(boundary && pocketColumn && pocketRow && dark>c.count*.55)continue;
+            if(boundary && pocketColumn && pocketRow && dark>core*.55)continue;
             String label;int color;
-            if(white>c.count*.65 && colored<c.count*.12) {label="Cue";color=0xfff4f5e9;}
-            else if(dark>c.count*.55 && colored<c.count*.15) {label="Black";color=0xff999999;}
+            if(white>core*.65 && colored<core*.12) {label="Cue";color=0xfff4f5e9;}
+            else if(dark>core*.55 && colored<core*.15) {label="Black";color=0xffb5c5ff;}
             else {
                 int best=0;for(int j=1;j<36;j++) if(bins[j]>bins[best]) best=j;
                 int hue=best*10+5;
-                if(hue<13 || hue>=345) {label="Red / maroon";color=0xffff6b77;}
-                else if(hue<40) {label="Orange";color=0xffffa24d;}
-                else if(hue<75) {label="Yellow";color=0xffffdf62;}
-                else if(hue<175) {label="Green";color=0xff7bde82;}
-                else if(hue<260) {label="Blue";color=0xff6ba9ff;}
-                else {label="Purple";color=0xffce8fff;}
-                if(white>c.count*.28) label+=" stripe?";
+                if(hue<13 || hue>=330) {label="Red / maroon";color=0xffff3151;}
+                else if(hue<40) {label="Orange";color=0xffff922e;}
+                else if(hue<75) {label="Yellow";color=0xffffeb00;}
+                else if(hue<175) {label="Green";color=0xff56ff6a;}
+                else if(hue<260) {label="Blue";color=0xff398dff;}
+                else {label="Purple";color=0xffdc62ff;}
+                if(white>core*.28) label+=" stripe?";
             }
             double confidence=Math.min(.95,.45+fill*.35+(1-Math.min(1,Math.abs(1-ratio)))*.15);
-            balls.add(new Ball(new V(cx,cy),diameter/2,label,color,confidence));
+            BallIdentity identity=BallIdentity.read(pixels,w,h,new V(cx,cy),diameter/2);
+            if(identity.colorName().equals("Maroon"))color=0xffe16a98;
+            if(identity.kind()==BallIdentity.Kind.CUE){label="Cue";color=0xfff4f5e9;}
+            else if(identity.number()!=null||identity.kind()!=BallIdentity.Kind.UNKNOWN)label=identity.label();
+            else if(label.equals("Cue"))label=identity.colorName()+" ?";
+            balls.add(new Ball(new V(cx,cy),diameter/2,label,color,confidence,identity));
         }
+        int[] occurrences=new int[16];for(Ball ball:balls)if(ball.identity().number()!=null)occurrences[ball.identity().number()]++;
+        for(int i=0;i<balls.size();i++){Ball ball=balls.get(i);if(ball.identity().number()!=null&&occurrences[ball.identity().number()]>1){BallIdentity identity=ball.identity().uncertain();balls.set(i,new Ball(ball.center(),ball.radius(),identity.label(),ball.color(),ball.confidence(),identity));}}
         balls.sort(Comparator.comparingDouble(b->b.center().x()));
         if(balls.size()>16) {balls.sort(Comparator.comparingDouble(Ball::confidence).reversed());balls=new ArrayList<>(balls.subList(0,16));}
         return new Result(table,balls,balls.size()+" candidates. Verify rings; Cue and Ball allow manual corrections.");
     }
 
+    private static boolean[] open(boolean[] mask,int w,int h){
+        boolean[] eroded=new boolean[mask.length],out=new boolean[mask.length];
+        for(int y=2;y<h-2;y++)for(int x=2;x<w-2;x++){
+            boolean full=true;for(int oy=-2;oy<=2&&full;oy++)for(int ox=-2;ox<=2;ox++)if(!mask[(y+oy)*w+x+ox]){full=false;break;}
+            eroded[y*w+x]=full;
+        }
+        for(int y=2;y<h-2;y++)for(int x=2;x<w-2;x++)if(eroded[y*w+x])for(int oy=-2;oy<=2;oy++)for(int ox=-2;ox<=2;ox++)out[(y+oy)*w+x+ox]=true;
+        return out;
+    }
     private static class Component {
         int left=Integer.MAX_VALUE,top=Integer.MAX_VALUE,right,bottom,count;
         List<Integer> indices=new ArrayList<>();

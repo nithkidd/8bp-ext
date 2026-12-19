@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">8bp-EXT</title><desc id="desc">An eight ball and a mint trajectory on a midnight-blue tile.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#142E3C"/><stop offset="1" stop-color="#07111F"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect x="26" y="26" width="460" height="460" rx="90" fill="none" stroke="#294451" stroke-width="2"/>
+<path d="M92 394 252 252 418 124" fill="none" stroke="#052B2B" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M92 394 252 252 418 124" fill="none" stroke="#62F0D0" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M366 124h52v52" fill="none" stroke="#62F0D0" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="232" cy="264" r="116" fill="#07111F" stroke="#62F0D0" stroke-width="12"/>
+<circle cx="232" cy="264" r="91" fill="#142731"/>
+<circle cx="232" cy="264" r="60" fill="#F0F7F6"/>
+<path fill="#07111F" fill-rule="evenodd" d="M232 220c-20 0-32 11-32 27 0 8 4 15 11 19-9 4-14 12-14 22 0 19 14 31 35 31s35-12 35-31c0-10-5-18-14-22 7-4 11-11 11-19 0-16-12-27-32-27Zm0 14c10 0 16 5 16 14s-6 14-16 14-16-5-16-14 6-14 16-14Zm0 42c12 0 19 5 19 15s-7 16-19 16-19-6-19-16 7-15 19-15Z"/>
+<circle cx="92" cy="394" r="10" fill="#F0F7F6"/>
+</svg>

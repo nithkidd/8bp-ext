@@ -31,7 +31,7 @@ public class OverlaySmokeTest {
     }
     UiObject2 button(String title) {
         UiObject2 result=device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(?i)"+java.util.regex.Pattern.quote(title)))),5000);
-        assertNotNull("Button shown: "+title,result);return result;
+        if(result==null)dumpUi();assertNotNull("Button shown: "+title,result);return result;
     }
     void dumpUi(){
         try{java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();device.dumpWindowHierarchy(out);android.util.Log.e("PocketGuideConsent",out.toString("UTF-8"));}catch(Exception ignored){}
@@ -59,7 +59,8 @@ public class OverlaySmokeTest {
         assertEquals("Session running: "+context.getSharedPreferences("guide",0).getString("status","none"),expected,OverlayService.running);
     }
     void waitForScan(){
-        UiObject2 result=device.wait(Until.findObject(By.textContains("3 candidates.")),7000);
+        UiObject2 result=device.wait(Until.findObject(By.textContains("3 balls")),7000);
+        if(result!=null)android.util.Log.i("PocketGuideTest","STATE "+result.getContentDescription());
         if(result==null){dumpUi();device.takeScreenshot(new java.io.File(context.getExternalFilesDir(null),"failed-scan.png"));}assertNotNull("Stationary frame scanned",result);
     }
     @Before public void setup() throws Exception {
@@ -79,27 +80,44 @@ public class OverlaySmokeTest {
         assertNotNull(device.wait(Until.findObject(By.text("Screen sharing canceled. No session started.")),5000));
         assertFalse(OverlayService.running);
     }
-    void startSession() {
-        button("Start overlay").click();
-        chooseConsent(true);waitRunning(true);
-        assertNotNull(device.wait(Until.findObject(By.text("Scan")),5000));
+    void expandControls(){
+        for(int attempt=0;attempt<3;attempt++){
+            device.waitForIdle();UiObject2 bubble=device.wait(Until.findObject(By.desc("Expand 8bp-EXT controls")),3000);
+            if(bubble==null&&device.hasObject(By.text("Menu")))return;
+            assertNotNull("Collapsed icon shown",bubble);SystemClock.sleep(350);
+            android.graphics.Point point=bubble.getVisibleCenter();device.click(point.x,point.y);
+            if(device.wait(Until.hasObject(By.text("Menu")),2000))return;
+        }
+        dumpUi();fail("Icon did not expand");
     }
-    @Test public void scanStationaryTableEditSpinPlayAndRestart() {
+    void startSession() {
+        button("Start overlay").click();chooseConsent(true);waitRunning(true);expandControls();
+    }
+    @Test public void automaticLiveCueAimPowerSpinAndRestart() {
         startSession();
+        assertFalse("Scan stays inside Menu",device.hasObject(By.text("Scan")));
         context.startActivity(new Intent().setClassName("app.pocketguide.test","app.pocketguide.TableFixtureActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         assertNotNull(device.wait(Until.findObject(By.desc("Synthetic table ready")),7000));
-        device.waitForIdle();SystemClock.sleep(1000);button("Scan").click();
         waitForScan();
-        button("Play").click();assertNotNull(device.wait(Until.findObject(By.text("Edit")),2000));
-        device.click(device.getDisplayWidth()/2,device.getDisplayHeight()*3/4);
-        assertNotNull("Play passes actual touches through",device.wait(Until.findObject(By.desc("Synthetic table touched")),3000));
-        button("Edit").click();button("Spin").click();
-        assertNotNull(device.wait(Until.findObject(By.text("Spin - estimated response")),3000));
-        button("Cancel").click();
-        // A second scan must survive the first request's old timeout.
-        button("Scan").click();waitForScan();
+        UiObject2 initial=device.wait(Until.findObject(By.desc(java.util.regex.Pattern.compile(".*Cue (21|22) percent across.*"))),7000);
+        assertNotNull("Cue acquired with no Scan tap",initial);
+        assertNotNull("Initial aim read automatically",device.wait(Until.findObject(By.desc(java.util.regex.Pattern.compile(".*Aim (-1|0|1) degrees.*"))),7000));
+        assertNotNull("Spin read automatically",device.wait(Until.findObject(By.textContains("Spin live")),7000));
+        SystemClock.sleep(2000);waitForScan();assertNotNull("Cue remains stable while overlay draws",device.wait(Until.findObject(By.desc(java.util.regex.Pattern.compile(".*Cue (21|22) percent across.*"))),5000));
+        device.click(device.getDisplayWidth()/2,device.getDisplayHeight()*4/5);
+        assertNotNull("Touches pass through in live mode",device.wait(Until.findObject(By.desc("Synthetic table touched")),3000));
+        assertNotNull("Cue reacquired automatically after movement",device.wait(Until.findObject(By.desc(java.util.regex.Pattern.compile(".*Cue (32|33|34) percent across.*"))),7000));
+        assertNotNull("Aim rotation followed automatically",device.wait(Until.findObject(By.desc(java.util.regex.Pattern.compile(".*Aim (27|28|29|30) degrees.*"))),7000));
+        assertNotNull("Power pull followed automatically",device.wait(Until.findObject(By.textContains("Power 8")),7000));
+        button("Hide").click();UiObject2 bubble=device.wait(Until.findObject(By.desc("Expand 8bp-EXT controls")),3000);assertNotNull("Controls collapse to icon",bubble);expandControls();
+        button("Pause").click();assertNotNull(device.wait(Until.findObject(By.textContains("PAUSED")),3000));
+        button("Live").click();waitForScan();
+        button("Menu").click();button("Scan").click();waitForScan();
+        button("Edit").click();button("Menu").click();button("Spin").click();
+        assertNotNull(device.wait(Until.findObject(By.text("Spin - estimated response")),3000));button("Cancel").click();
+        button("Play").click();waitForScan();
         context.stopService(new Intent(context,OverlayService.class));waitRunning(false);
-        assertTrue(device.wait(Until.gone(By.text("Scan")),3000));
+        assertTrue(device.wait(Until.gone(By.text("Menu")),3000));
         launch();startSession();
     }
 }
